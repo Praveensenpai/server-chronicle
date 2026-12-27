@@ -2,6 +2,7 @@ mod api;
 mod daemon;
 mod domain;
 mod infra;
+mod self_update;
 mod service;
 mod tui;
 
@@ -34,10 +35,20 @@ enum Commands {
     Battery,
     /// Install & enable systemd background user service
     InstallService,
+    /// Check GitHub Releases and update server-chronicle to the latest version
+    Update {
+        /// Skip confirmation prompt and install immediately
+        #[arg(short = 'y', long)]
+        yes: bool,
+    },
 }
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    if let Some(Commands::Update { yes }) = cli.command {
+        return self_update::run_update_cli(yes).map_err(|e| anyhow::anyhow!(e));
+    }
+    let update_rx = self_update::spawn_background_check();
 
     match cli.command.unwrap_or(Commands::Status) {
         Commands::Status => {
@@ -59,7 +70,9 @@ fn main() -> Result<()> {
         Commands::InstallService => {
             service::install_user_service()?;
         }
+        Commands::Update { .. } => {}
     }
+    self_update::report_if_ready(update_rx);
 
     Ok(())
 }
