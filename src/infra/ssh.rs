@@ -30,51 +30,52 @@ pub fn parse_w_line(line: &str) -> Option<SshSession> {
     }
 }
 
-pub fn read_active_ssh_sessions() -> Vec<SshSession> {
-    let mut sessions = Vec::new();
-
-    // 1. First check `w -h`
-    if let Ok(out) = Command::new("w").args(["-h"]).output() {
-        if out.status.success() {
-            let s = String::from_utf8_lossy(&out.stdout);
-            for line in s.lines() {
-                if let Some(sess) = parse_w_line(line) {
-                    if is_remote_ip(&sess.client_ip) {
-                        sessions.push(sess);
-                    }
-                }
-            }
-        }
+fn read_w_sessions() -> Vec<SshSession> {
+    let Ok(out) = Command::new("w").args(["-h"]).output() else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
     }
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(parse_w_line)
+        .filter(|s| is_remote_ip(&s.client_ip))
+        .collect()
+}
 
+fn read_ss_sessions() -> Vec<SshSession> {
+    let Ok(out) = Command::new("ss")
+        .args(["-tn", "state", "established", "(", "sport", "=", ":22", ")"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let remote = line.split_whitespace().nth(3)?;
+            let (ip, port) = remote.rsplit_once(':').unwrap_or((remote, ""));
+            Some(SshSession {
+                user: "ssh-client".to_string(),
+                client_ip: ip.to_string(),
+                tty_or_port: format!("port {port}"),
+                connected_at: "active".to_string(),
+            })
+        })
+        .collect()
+}
+
+pub fn read_active_ssh_sessions() -> Vec<SshSession> {
+    let sessions = read_w_sessions();
     if !sessions.is_empty() {
         return sessions;
     }
-
-    // 2. Fallback to `ss -tn state established '( sport = :22 )'`
-    if let Ok(out) = Command::new("ss")
-        .args(["-tn", "state", "established", "(", "sport", "=", ":22", ")"])
-        .output()
-    {
-        if out.status.success() {
-            let s = String::from_utf8_lossy(&out.stdout);
-            for line in s.lines().skip(1) {
-                let parts: Vec<&str> = line.split_whitespace().collect();
-                if parts.len() >= 4 {
-                    let remote = parts[3].to_string();
-                    let (ip, port) = remote.rsplit_once(':').unwrap_or((remote.as_str(), ""));
-                    sessions.push(SshSession {
-                        user: "ssh-client".to_string(),
-                        client_ip: ip.to_string(),
-                        tty_or_port: format!("port {port}"),
-                        connected_at: "active".to_string(),
-                    });
-                }
-            }
-        }
-    }
-
-    sessions
+    read_ss_sessions()
 }
 
 #[cfg(test)]

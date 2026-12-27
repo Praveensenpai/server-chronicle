@@ -36,44 +36,33 @@ pub fn render_containers_and_ssh(frame: &mut Frame, area: Rect, snapshot: &Serve
     }
 }
 
+fn docker_status_cell(status: &str) -> ratatui::text::Span<'static> {
+    let lower = status.to_lowercase();
+    let (icon, color) = if lower.contains("running") || lower.starts_with("up") {
+        ("●", COLOR_SUCCESS)
+    } else if lower.contains("exited") || lower.contains("stopped") {
+        ("○", COLOR_DANGER)
+    } else if lower.contains("paused") {
+        ("◐", COLOR_WARNING)
+    } else {
+        ("▲", COLOR_ACCENT)
+    };
+    ratatui::text::Span::styled(format!("{icon} {status}"), Style::default().fg(color))
+}
+
 pub fn render_docker_table(frame: &mut Frame, area: Rect, snapshot: &ServerSnapshot) {
     let rows: Vec<Row> = snapshot
         .containers
         .iter()
         .map(|c| {
-            let status_lower = c.status.to_lowercase();
-            let status_cell = if status_lower.contains("running") || status_lower.starts_with("up")
-            {
-                ratatui::text::Span::styled(
-                    format!("● {}", c.status),
-                    Style::default().fg(COLOR_SUCCESS),
-                )
-            } else if status_lower.contains("exited") || status_lower.contains("stopped") {
-                ratatui::text::Span::styled(
-                    format!("○ {}", c.status),
-                    Style::default().fg(COLOR_DANGER),
-                )
-            } else if status_lower.contains("paused") {
-                ratatui::text::Span::styled(
-                    format!("◐ {}", c.status),
-                    Style::default().fg(COLOR_WARNING),
-                )
-            } else {
-                ratatui::text::Span::styled(
-                    format!("▲ {}", c.status),
-                    Style::default().fg(COLOR_ACCENT),
-                )
-            };
-
             Row::new(vec![
                 Cell::from(c.name.clone()),
-                Cell::from(status_cell),
+                Cell::from(docker_status_cell(&c.status)),
                 Cell::from(format!("{:.1}%", c.cpu_percent)),
                 Cell::from(c.memory_usage.clone()),
             ])
         })
         .collect();
-
     let table = Table::new(
         rows,
         [
@@ -94,9 +83,8 @@ pub fn render_docker_table(frame: &mut Frame, area: Rect, snapshot: &ServerSnaps
         Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(COLOR_BORDER))
-            .title(" 🐳 Docker Containers "),
+            .title(" Docker Containers "),
     );
-
     frame.render_widget(table, area);
 }
 

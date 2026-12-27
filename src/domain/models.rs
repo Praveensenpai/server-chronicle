@@ -68,39 +68,70 @@ pub enum ServerActivityEvent {
 }
 
 impl ServerActivityEvent {
+    fn resource_summary(&self) -> Option<String> {
+        match self {
+            Self::ThermalAlert {
+                temp_c,
+                threshold_c,
+            } => Some(format!(
+                "CPU thermal alert: {temp_c:.1}°C exceeded safe ceiling ({threshold_c:.1}°C)"
+            )),
+            Self::DiskMilestone {
+                path,
+                percent,
+                threshold,
+            } => Some(format!(
+                "Disk milestone: {path} reached {percent:.1}% (threshold {threshold:.1}%)"
+            )),
+            Self::TorrentCompleted { name, size_bytes } => Some(format!(
+                "Downloaded {name} ({:.1} GB)",
+                *size_bytes as f64 / 1_000_000_000.0
+            )),
+            Self::ResourceSpike {
+                metric,
+                value,
+                threshold,
+                offender,
+            } => Some(match offender {
+                Some(off) => format!("{metric} spike: {value:.1}% > {threshold:.1}% (top: {off})"),
+                None => format!("{metric} spike: {value:.1}% > {threshold:.1}%"),
+            }),
+            _ => None,
+        }
+    }
+
     #[must_use]
     pub fn summary(&self) -> String {
+        if let Some(s) = self.resource_summary() {
+            return s;
+        }
         match self {
             Self::SystemStartup {
                 version,
                 hostname,
                 uptime_secs,
-            } => {
-                format!(
-                    "Daemon v{version} online on {hostname} (uptime {}h {}m)",
-                    uptime_secs / 3600,
-                    (uptime_secs % 3600) / 60
-                )
-            }
+            } => format!(
+                "Daemon v{version} online on {hostname} (uptime {}h {}m)",
+                uptime_secs / 3600,
+                (uptime_secs % 3600) / 60
+            ),
             Self::SystemHeartbeat { summary } => summary.clone(),
             Self::BatteryStateChanged {
                 from_status,
                 to_status,
                 capacity,
             } => {
-                format!("{from_status} ➔ {to_status} ({capacity}%)")
+                format!("{from_status} -> {to_status} ({capacity}%)")
             }
             Self::BatteryBracketCompleted {
                 bracket,
                 duration_secs,
                 rate_pct_per_hour,
-            } => {
-                format!(
-                    "{bracket} in {}m {}s ({rate_pct_per_hour:.1}%/hr)",
-                    duration_secs / 60,
-                    duration_secs % 60
-                )
-            }
+            } => format!(
+                "{bracket} in {}m {}s ({rate_pct_per_hour:.1}%/hr)",
+                duration_secs / 60,
+                duration_secs % 60
+            ),
             Self::PowerOutageAlert {
                 capacity,
                 estimated_runtime_mins,
@@ -110,24 +141,7 @@ impl ServerActivityEvent {
             Self::PowerRestoredAlert { capacity } => {
                 format!("AC Power Restored! Capacity: {capacity}%")
             }
-            Self::ThermalAlert {
-                temp_c,
-                threshold_c,
-            } => {
-                format!(
-                    "CPU thermal alert: {temp_c:.1}°C exceeded safe ceiling ({threshold_c:.1}°C)"
-                )
-            }
-            Self::DiskMilestone {
-                path,
-                percent,
-                threshold,
-            } => {
-                format!("Disk milestone: {path} reached {percent:.1}% (threshold {threshold:.1}%)")
-            }
-            Self::SshLogin { user, client_ip } => {
-                format!("SSH login from {user}@{client_ip}")
-            }
+            Self::SshLogin { user, client_ip } => format!("SSH login from {user}@{client_ip}"),
             Self::SshLogout {
                 user,
                 client_ip,
@@ -138,28 +152,9 @@ impl ServerActivityEvent {
                     duration_secs / 60
                 )
             }
-            Self::ContainerStateChanged { name, status } => {
-                format!("Container {name}: {status}")
-            }
-            Self::TorrentCompleted { name, size_bytes } => {
-                format!(
-                    "Downloaded {name} ({:.1} GB)",
-                    *size_bytes as f64 / 1_000_000_000.0
-                )
-            }
-            Self::ResourceSpike {
-                metric,
-                value,
-                threshold,
-                offender,
-            } => {
-                if let Some(off) = offender {
-                    format!("{metric} spike: {value:.1}% > {threshold:.1}% (top: {off})")
-                } else {
-                    format!("{metric} spike: {value:.1}% > {threshold:.1}%")
-                }
-            }
+            Self::ContainerStateChanged { name, status } => format!("Container {name}: {status}"),
             Self::GenericNote { message } => message.clone(),
+            _ => String::new(),
         }
     }
 }

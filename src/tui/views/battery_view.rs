@@ -295,25 +295,32 @@ fn render_electrical_specs_card(frame: &mut Frame, area: Rect, b: &BatterySnapsh
     frame.render_widget(p, area);
 }
 
-fn render_operational_diagnostics_card(frame: &mut Frame, area: Rect, b: &BatterySnapshot) {
-    let wear_pct = (100.0 - b.health_percent).max(0.0);
-    let health_grade = if b.health_percent >= 90.0 {
+fn health_assessment(health_pct: f64) -> (&'static str, ratatui::style::Color) {
+    if health_pct >= 90.0 {
         ("Optimal / Excellent", COLOR_SUCCESS)
-    } else if b.health_percent >= 75.0 {
+    } else if health_pct >= 75.0 {
         ("Normal / Good", COLOR_SECONDARY)
-    } else if b.health_percent >= 50.0 {
+    } else if health_pct >= 50.0 {
         ("Degraded / Fair", COLOR_WARNING)
     } else {
         ("Critical / Service Required", COLOR_DANGER)
-    };
+    }
+}
 
+fn render_operational_diagnostics_card(frame: &mut Frame, area: Rect, b: &BatterySnapshot) {
+    let wear_pct = (100.0 - b.health_percent).max(0.0);
+    let (grade_text, grade_color) = health_assessment(b.health_percent);
     let (source_text, source_color) = if b.ac_online {
         ("AC Mains (Connected)", COLOR_SUCCESS)
     } else {
         ("Battery (UPS Operating)", COLOR_WARNING)
     };
-
-    let diagnostics_lines = vec![
+    let wear_color = if wear_pct > 20.0 {
+        COLOR_WARNING
+    } else {
+        COLOR_MUTED
+    };
+    let lines = vec![
         ratatui::text::Line::from(vec![
             ratatui::text::Span::raw("Power Source:        "),
             ratatui::text::Span::styled(
@@ -326,9 +333,9 @@ fn render_operational_diagnostics_card(frame: &mut Frame, area: Rect, b: &Batter
         ratatui::text::Line::from(vec![
             ratatui::text::Span::raw("Condition Assessment:"),
             ratatui::text::Span::styled(
-                health_grade.0,
+                grade_text,
                 Style::default()
-                    .fg(health_grade.1)
+                    .fg(grade_color)
                     .add_modifier(Modifier::BOLD),
             ),
         ]),
@@ -336,11 +343,7 @@ fn render_operational_diagnostics_card(frame: &mut Frame, area: Rect, b: &Batter
             ratatui::text::Span::raw("Wear Level:          "),
             ratatui::text::Span::styled(
                 format!("{wear_pct:.1}% capacity lost"),
-                Style::default().fg(if wear_pct > 20.0 {
-                    COLOR_WARNING
-                } else {
-                    COLOR_MUTED
-                }),
+                Style::default().fg(wear_color),
             ),
         ]),
         ratatui::text::Line::from(vec![
@@ -348,12 +351,11 @@ fn render_operational_diagnostics_card(frame: &mut Frame, area: Rect, b: &Batter
             ratatui::text::Span::styled(b.state.as_str(), Style::default().fg(COLOR_TEXT)),
         ]),
     ];
-
-    let p = Paragraph::new(diagnostics_lines).block(
+    let p = Paragraph::new(lines).block(
         Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(COLOR_BORDER))
-            .title(" 🩺 Operational Diagnostics "),
+            .title(" Operational Diagnostics "),
     );
     frame.render_widget(p, area);
 }

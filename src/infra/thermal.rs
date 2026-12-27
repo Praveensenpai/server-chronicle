@@ -50,6 +50,25 @@ pub fn read_cpu_temperature() -> Option<f64> {
     selected.map(|(_, temperature)| temperature)
 }
 
+fn parse_temp_file(path: &std::path::Path) -> Option<f64> {
+    let v = fs::read_to_string(path).ok()?.trim().parse::<f64>().ok()?;
+    let temp = if v > 200.0 { v / 1000.0 } else { v };
+    (0.0..=120.0).contains(&temp).then_some(temp)
+}
+
+fn parse_core_entry(entry: &fs::DirEntry) -> Option<(u32, f64)> {
+    let fname = entry.file_name().to_string_lossy().into_owned();
+    let idx = fname
+        .strip_prefix("temp")?
+        .strip_suffix("_input")?
+        .parse::<u32>()
+        .ok()?;
+    if idx < 2 {
+        return None;
+    }
+    Some((idx, parse_temp_file(&entry.path())?))
+}
+
 #[must_use]
 pub fn read_cpu_core_temps() -> Vec<f64> {
     let Ok(entries) = fs::read_dir("/sys/class/hwmon") else {
@@ -60,29 +79,13 @@ pub fn read_cpu_core_temps() -> Vec<f64> {
         if !name.trim().eq_ignore_ascii_case("coretemp") {
             continue;
         }
-        let mut cores: Vec<(u32, f64)> = Vec::new();
         let Ok(files) = fs::read_dir(hwmon.path()) else {
             continue;
         };
-        for f in files.flatten() {
-            let fname = f.file_name().to_string_lossy().to_string();
-            if let Some(rest) = fname.strip_prefix("temp") {
-                if let Some(idx_str) = rest.strip_suffix("_input") {
-                    if let Ok(idx) = idx_str.parse::<u32>() {
-                        if idx >= 2 {
-                            if let Ok(raw) = fs::read_to_string(f.path()) {
-                                if let Ok(v) = raw.trim().parse::<f64>() {
-                                    let temp = if v > 200.0 { v / 1000.0 } else { v };
-                                    if (0.0..=120.0).contains(&temp) {
-                                        cores.push((idx, temp));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        let mut cores: Vec<(u32, f64)> = files
+            .flatten()
+            .filter_map(|f| parse_core_entry(&f))
+            .collect();
         cores.sort_by_key(|(idx, _)| *idx);
         return cores.into_iter().map(|(_, t)| t).collect();
     }
@@ -92,18 +95,12 @@ pub fn read_cpu_core_temps() -> Vec<f64> {
 fn read_coretemp_package() -> Option<f64> {
     let entries = fs::read_dir("/sys/class/hwmon").ok()?;
     for hwmon in entries.flatten() {
-        let name_path = hwmon.path().join("name");
-        let name = fs::read_to_string(&name_path).unwrap_or_default();
+        let name = fs::read_to_string(hwmon.path().join("name")).unwrap_or_default();
         if !name.trim().eq_ignore_ascii_case("coretemp") {
             continue;
         }
-        if let Ok(raw) = fs::read_to_string(hwmon.path().join("temp1_input")) {
-            if let Ok(v) = raw.trim().parse::<f64>() {
-                let temp = if v > 200.0 { v / 1000.0 } else { v };
-                if (0.0..=120.0).contains(&temp) {
-                    return Some(temp);
-                }
-            }
+        if let Some(temp) = parse_temp_file(&hwmon.path().join("temp1_input")) {
+            return Some(temp);
         }
     }
     None
@@ -129,33 +126,35 @@ pub fn read_fan_info() -> (Option<u32>, String) {
     (None, "N/A".to_string())
 }
 
+fn max_fan_rpm_in_dir(dir: &std::path::Path) -> Option<u32> {
+    fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.starts_with("fan") && name.ends_with("_input")
+        })
+        .filter_map(|e| {
+            fs::read_to_string(e.path())
+                .ok()?
+                .trim()
+                .parse::<u32>()
+                .ok()
+        })
+        .filter(|&rpm| rpm > 0)
+        .max()
+}
+
 fn read_fan_speed_from_hwmon() -> Option<u32> {
-    let hwmons = fs::read_dir("/sys/class/hwmon").ok()?;
-    let mut max_rpm: Option<u32> = None;
-
-    for hwmon in hwmons.flatten() {
-        let base = hwmon.path();
-        let search_dirs = [base.clone(), base.join("device")];
-        for dir in &search_dirs {
-            let Ok(entries) = fs::read_dir(dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let fname = entry.file_name().to_string_lossy().to_string();
-                if fname.starts_with("fan") && fname.ends_with("_input") {
-                    if let Ok(raw) = fs::read_to_string(entry.path()) {
-                        if let Ok(rpm) = raw.trim().parse::<u32>() {
-                            if rpm > 0 {
-                                max_rpm = Some(max_rpm.map_or(rpm, |cur| cur.max(rpm)));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    max_rpm
+    fs::read_dir("/sys/class/hwmon")
+        .ok()?
+        .flatten()
+        .flat_map(|hw| {
+            let base = hw.path();
+            [base.clone(), base.join("device")]
+        })
+        .filter_map(|dir| max_fan_rpm_in_dir(&dir))
+        .max()
 }
 
 fn read_acpi_cooling_fan_status() -> Option<String> {
@@ -206,32 +205,26 @@ fn read_hwmon_pwm_status() -> Option<String> {
     None
 }
 
+fn parse_ec_text_rpm(path: &str) -> Option<u32> {
+    let rpm = fs::read_to_string(path).ok()?.trim().parse::<u32>().ok()?;
+    (100..=15_000).contains(&rpm).then_some(rpm)
+}
+
 fn read_fan_speed_from_ec() -> Option<u32> {
-    let paths = [
+    let io_paths = [
         "/sys/kernel/debug/ec/ec0/io",
         "/run/ec_fan_rpm_io",
         "/dev/shm/ec_fan_rpm_io",
     ];
-
-    for path in &paths {
-        if let Ok(data) = fs::read(path) {
-            if let Some(rpm) = parse_ec_fan_rpm(&data) {
-                return Some(rpm);
-            }
-        }
+    if let Some(rpm) = io_paths
+        .iter()
+        .find_map(|p| fs::read(p).ok().and_then(|d| parse_ec_fan_rpm(&d)))
+    {
+        return Some(rpm);
     }
-
-    for text_path in &["/run/ec_fan_rpm", "/dev/shm/ec_fan_rpm"] {
-        if let Ok(text) = fs::read_to_string(text_path) {
-            if let Ok(rpm) = text.trim().parse::<u32>() {
-                if (100..=15_000).contains(&rpm) {
-                    return Some(rpm);
-                }
-            }
-        }
-    }
-
-    None
+    ["/run/ec_fan_rpm", "/dev/shm/ec_fan_rpm"]
+        .into_iter()
+        .find_map(parse_ec_text_rpm)
 }
 
 pub fn parse_ec_fan_rpm(data: &[u8]) -> Option<u32> {

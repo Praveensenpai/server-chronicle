@@ -124,39 +124,35 @@ fn check_power_events(bat: &BatterySnapshot, last_state: &mut PowerState, last_c
     }
 }
 
+fn emit_completed_brackets(
+    brackets: &[crate::domain::battery_types::BracketStat],
+    prev_idx: usize,
+    curr_idx: usize,
+) {
+    for k in prev_idx..curr_idx {
+        let Some(b) = brackets
+            .get(k)
+            .filter(|b| b.completed && b.duration_secs > 0)
+        else {
+            continue;
+        };
+        record_and_log(ServerActivityEvent::BatteryBracketCompleted {
+            bracket: b.label.clone(),
+            duration_secs: b.duration_secs,
+            rate_pct_per_hour: b.rate_pct_per_hour,
+        });
+    }
+}
+
 fn emit_bracket_events_if_any(bat: &BatterySnapshot, prev_cap: u8) {
-    if bat.state == PowerState::Charging {
+    if bat.state == PowerState::Charging && bat.capacity > prev_cap {
         let prev_idx = crate::domain::battery_types::charging_bracket_index(prev_cap);
         let curr_idx = crate::domain::battery_types::charging_bracket_index(bat.capacity);
-        if bat.capacity > prev_cap && prev_idx < curr_idx {
-            for k in prev_idx..curr_idx {
-                if let Some(b) = bat.brackets.get(k) {
-                    if b.completed && b.duration_secs > 0 {
-                        record_and_log(ServerActivityEvent::BatteryBracketCompleted {
-                            bracket: b.label.clone(),
-                            duration_secs: b.duration_secs,
-                            rate_pct_per_hour: b.rate_pct_per_hour,
-                        });
-                    }
-                }
-            }
-        }
-    } else if bat.state == PowerState::Discharging {
+        emit_completed_brackets(&bat.brackets, prev_idx, curr_idx);
+    } else if bat.state == PowerState::Discharging && bat.capacity < prev_cap {
         let prev_idx = crate::domain::battery_types::discharging_bracket_index(prev_cap);
         let curr_idx = crate::domain::battery_types::discharging_bracket_index(bat.capacity);
-        if bat.capacity < prev_cap && prev_idx < curr_idx {
-            for k in prev_idx..curr_idx {
-                if let Some(b) = bat.discharge_brackets.get(k) {
-                    if b.completed && b.duration_secs > 0 {
-                        record_and_log(ServerActivityEvent::BatteryBracketCompleted {
-                            bracket: b.label.clone(),
-                            duration_secs: b.duration_secs,
-                            rate_pct_per_hour: b.rate_pct_per_hour,
-                        });
-                    }
-                }
-            }
-        }
+        emit_completed_brackets(&bat.discharge_brackets, prev_idx, curr_idx);
     }
 }
 

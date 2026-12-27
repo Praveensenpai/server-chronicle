@@ -141,15 +141,42 @@ pub fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
         .split(popup_layout[1])[1]
 }
 
-pub fn render_header(frame: &mut Frame, area: Rect, app: &crate::tui::app::App) {
+fn render_tabs_bar(frame: &mut Frame, area: Rect, tab: &crate::tui::app::ActiveTab) {
     use crate::tui::app::ActiveTab;
     use crate::tui::theme::{COLOR_BORDER, COLOR_MUTED, COLOR_PRIMARY};
+    use ratatui::widgets::Tabs;
+    let selected_idx = match tab {
+        ActiveTab::Telemetry => 0,
+        ActiveTab::Battery => 1,
+        ActiveTab::Chronicle => 2,
+    };
+    let tabs = Tabs::new(vec![
+        " [1] Telemetry ",
+        " [2] Battery UPS ",
+        " [3] Chronicle ",
+    ])
+    .select(selected_idx)
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(COLOR_BORDER)),
+    )
+    .style(Style::default().fg(COLOR_MUTED))
+    .highlight_style(
+        Style::default()
+            .fg(COLOR_PRIMARY)
+            .add_modifier(Modifier::BOLD),
+    );
+    frame.render_widget(tabs, area);
+}
+
+pub fn render_header(frame: &mut Frame, area: Rect, app: &crate::tui::app::App) {
+    use crate::tui::theme::{COLOR_BORDER, COLOR_PRIMARY};
     use ratatui::{
         layout::{Constraint, Direction, Layout},
         text::Line,
-        widgets::{Paragraph, Tabs},
+        widgets::Paragraph,
     };
-
     let has_room = area.width >= 90;
     let constraints = if has_room {
         vec![
@@ -160,49 +187,23 @@ pub fn render_header(frame: &mut Frame, area: Rect, app: &crate::tui::app::App) 
     } else {
         vec![Constraint::Length(22), Constraint::Min(20)]
     };
-
     let cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints(constraints)
         .split(area);
-
-    let title_line = Line::from(vec![Span::styled(
-        " ⏱ CHRONICLE ",
+    let title = Paragraph::new(Line::from(Span::styled(
+        " CHRONICLE ",
         Style::default()
             .fg(COLOR_PRIMARY)
             .add_modifier(Modifier::BOLD),
-    )]);
-    let title_block = Block::default()
-        .borders(Borders::ALL)
-        .border_style(Style::default().fg(COLOR_BORDER));
-    frame.render_widget(Paragraph::new(title_line).block(title_block), cols[0]);
-
-    let tab_titles = vec![
-        " [1] 🖥️ Telemetry ",
-        " [2] 🔋 Battery UPS ",
-        " [3] 📜 Chronicle ",
-    ];
-    let selected_idx = match app.active_tab {
-        ActiveTab::Telemetry => 0,
-        ActiveTab::Battery => 1,
-        ActiveTab::Chronicle => 2,
-    };
-
-    let tabs = Tabs::new(tab_titles)
-        .select(selected_idx)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(Style::default().fg(COLOR_BORDER)),
-        )
-        .style(Style::default().fg(COLOR_MUTED))
-        .highlight_style(
-            Style::default()
-                .fg(COLOR_PRIMARY)
-                .add_modifier(Modifier::BOLD),
-        );
-    frame.render_widget(tabs, cols[1]);
-
+    )))
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(COLOR_BORDER)),
+    );
+    frame.render_widget(title, cols[0]);
+    render_tabs_bar(frame, cols[1], &app.active_tab);
     if has_room && cols.len() > 2 {
         render_host_badge(frame, cols[2], app);
     }
@@ -235,6 +236,10 @@ fn render_host_badge(frame: &mut Frame, area: Rect, app: &crate::tui::app::App) 
     frame.render_widget(host_p, area);
 }
 
+fn key_span(key: &'static str, color: ratatui::style::Color) -> Span<'static> {
+    Span::styled(key, Style::default().fg(color).add_modifier(Modifier::BOLD))
+}
+
 pub fn render_footer(frame: &mut Frame, area: Rect, app: &crate::tui::app::App) {
     use crate::tui::theme::{
         COLOR_DANGER, COLOR_MUTED, COLOR_PRIMARY, COLOR_SECONDARY, COLOR_SUCCESS, COLOR_WARNING,
@@ -251,50 +256,20 @@ pub fn render_footer(frame: &mut Frame, area: Rect, app: &crate::tui::app::App) 
         return;
     }
 
-    let sort_hint = format!(" Sort:{} ", app.proc_sort_mode.label());
+    let muted = Style::default().fg(COLOR_MUTED);
     let keys = vec![
-        Span::styled(
-            " [Tab/1-3]",
-            Style::default()
-                .fg(COLOR_PRIMARY)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" Views ", Style::default().fg(COLOR_MUTED)),
-        Span::styled(
-            "[s]",
-            Style::default()
-                .fg(COLOR_PRIMARY)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(sort_hint, Style::default().fg(COLOR_MUTED)),
-        Span::styled(
-            "[e]",
-            Style::default()
-                .fg(COLOR_SECONDARY)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" AI Export ", Style::default().fg(COLOR_MUTED)),
-        Span::styled(
-            "[K]",
-            Style::default()
-                .fg(COLOR_DANGER)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" Kill Proc ", Style::default().fg(COLOR_MUTED)),
-        Span::styled(
-            "[/]",
-            Style::default()
-                .fg(COLOR_WARNING)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" Filter ", Style::default().fg(COLOR_MUTED)),
-        Span::styled(
-            "[q]",
-            Style::default()
-                .fg(COLOR_MUTED)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" Exit", Style::default().fg(COLOR_MUTED)),
+        key_span(" [Tab/1-3]", COLOR_PRIMARY),
+        Span::styled(" Views ", muted),
+        key_span("[s]", COLOR_PRIMARY),
+        Span::styled(format!(" Sort:{} ", app.proc_sort_mode.label()), muted),
+        key_span("[e]", COLOR_SECONDARY),
+        Span::styled(" AI Export ", muted),
+        key_span("[K]", COLOR_DANGER),
+        Span::styled(" Kill Proc ", muted),
+        key_span("[/]", COLOR_WARNING),
+        Span::styled(" Filter ", muted),
+        key_span("[q]", COLOR_MUTED),
+        Span::styled(" Exit", muted),
     ];
     frame.render_widget(Paragraph::new(Line::from(keys)), area);
 }

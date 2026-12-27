@@ -29,27 +29,27 @@ impl From<QbitTorrentItem> for TorrentSnapshot {
     }
 }
 
-pub fn read_torrents() -> Vec<TorrentSnapshot> {
-    let client = Client::builder()
-        .timeout(Duration::from_millis(600))
-        .build();
+fn fetch_port_torrents(client: &Client, port: u16) -> Option<Vec<TorrentSnapshot>> {
+    let url = format!("http://127.0.0.1:{port}/api/v2/torrents/info");
+    let resp = client.get(&url).send().ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let items: Vec<QbitTorrentItem> = resp.json().ok()?;
+    Some(items.into_iter().map(Into::into).collect())
+}
 
-    let Ok(c) = client else {
+pub fn read_torrents() -> Vec<TorrentSnapshot> {
+    let Ok(client) = Client::builder()
+        .timeout(Duration::from_millis(600))
+        .build()
+    else {
         return Vec::new();
     };
-
-    for port in QBIT_PORTS {
-        let url = format!("http://127.0.0.1:{port}/api/v2/torrents/info");
-        if let Ok(resp) = c.get(&url).send() {
-            if resp.status().is_success() {
-                if let Ok(items) = resp.json::<Vec<QbitTorrentItem>>() {
-                    return items.into_iter().map(Into::into).collect();
-                }
-            }
-        }
-    }
-
-    Vec::new()
+    QBIT_PORTS
+        .into_iter()
+        .find_map(|port| fetch_port_torrents(&client, port))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

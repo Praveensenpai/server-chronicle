@@ -15,7 +15,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 
 ## 3. Module & Interface Skeleton
 
-### `src/api/export.rs` (Role: api, Lines: 385)
+### `src/api/export.rs` (Role: api, Lines: 377)
 - **Responsibility**: Core api logic in src/api/export.rs
 - **Imports**: use chrono :: Utc , use std :: fmt :: Write as _ , use crate :: domain :: battery_types :: BatterySnapshot , use crate :: domain :: models :: { EventRecord , ServerActivityEvent , ServerSnapshot } 
 - **Public Functions & Signatures**:
@@ -27,7 +27,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core api logic in src/api.rs
 - **Imports**: pub use export :: generate_ai_report 
 
-### `src/daemon.rs` (Role: general, Lines: 347)
+### `src/daemon.rs` (Role: general, Lines: 368)
 - **Responsibility**: Core general logic in src/daemon.rs
 - **Imports**: use anyhow :: Result , use std :: collections :: HashMap , use std :: thread , use std :: time :: { Duration , Instant } , use crate :: domain :: battery_types :: { BatterySnapshot , PowerState } , use crate :: domain :: models :: { EventRecord , ServerActivityEvent , ServerSnapshot } , use crate :: infra :: { battery :: read_battery_snapshot , capture_server_snapshot , storage :: append_event , } 
 - **Public Functions & Signatures**:
@@ -57,7 +57,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn calculate_health_percent (full_uah : u64 , design_uah : u64) -> f64
   ```
 
-### `src/domain/models.rs` (Role: domain, Lines: 397)
+### `src/domain/models.rs` (Role: domain, Lines: 392)
 - **Responsibility**: Core domain logic in src/domain/models.rs
 - **Imports**: use chrono :: { DateTime , Utc } , use serde :: { Deserialize , Serialize } 
 - **Types & Enums**:
@@ -88,7 +88,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 ### `src/domain.rs` (Role: domain, Lines: 2)
 - **Responsibility**: Core domain logic in src/domain.rs
 
-### `src/infra/battery.rs` (Role: infra, Lines: 384)
+### `src/infra/battery.rs` (Role: infra, Lines: 388)
 - **Responsibility**: Core infra logic in src/infra/battery.rs
 - **Imports**: use anyhow :: Result , use chrono :: { DateTime , Utc } , use serde :: { Deserialize , Serialize } , use std :: fs , use std :: path :: { Path , PathBuf } , use crate :: domain :: battery_types :: { calculate_health_percent , calculate_rate_pct_per_hour , charging_bracket_index , discharging_bracket_index , init_default_brackets , init_default_discharge_brackets , BatterySnapshot , BracketStat , PowerState , } 
 - **Types & Enums**:
@@ -113,7 +113,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn read_containers () -> Vec < ContainerInfo >
   ```
 
-### `src/infra/ssh.rs` (Role: infra, Lines: 102)
+### `src/infra/ssh.rs` (Role: infra, Lines: 103)
 - **Responsibility**: Core infra logic in src/infra/ssh.rs
 - **Imports**: use std :: process :: Command , use crate :: domain :: models :: SshSession 
 - **Public Functions & Signatures**:
@@ -149,7 +149,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn read_top_processes (limit : usize) -> Vec < ProcessItem >
   ```
 
-### `src/infra/thermal.rs` (Role: infra, Lines: 285)
+### `src/infra/thermal.rs` (Role: infra, Lines: 278)
 - **Responsibility**: Core infra logic in src/infra/thermal.rs
 - **Imports**: use std :: fs 
 - **Public Functions & Signatures**:
@@ -222,7 +222,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core tui logic in src/tui/theme.rs
 - **Imports**: use ratatui :: style :: Color 
 
-### `src/tui/views/battery_view.rs` (Role: tui, Lines: 359)
+### `src/tui/views/battery_view.rs` (Role: tui, Lines: 361)
 - **Responsibility**: Core tui logic in src/tui/views/battery_view.rs
 - **Imports**: use ratatui :: { layout :: { Constraint , Direction , Layout , Rect } , style :: { Modifier , Style } , widgets :: { Block , Borders , Paragraph } , Frame , } , use super :: render_compact_gauge , use crate :: domain :: battery_types :: { BatterySnapshot , PowerState } , use crate :: tui :: theme :: { COLOR_BORDER , COLOR_DANGER , COLOR_MUTED , COLOR_PRIMARY , COLOR_SECONDARY , COLOR_SUCCESS , COLOR_TEXT , COLOR_WARNING , } 
 - **Public Functions & Signatures**:
@@ -230,7 +230,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn render_battery_view (frame : & mut Frame , area : Rect , battery : & BatterySnapshot)
   ```
 
-### `src/tui/views/chronicle.rs` (Role: tui, Lines: 141)
+### `src/tui/views/chronicle.rs` (Role: tui, Lines: 125)
 - **Responsibility**: Core tui logic in src/tui/views/chronicle.rs
 - **Imports**: use ratatui :: { layout :: { Constraint , Direction , Layout , Rect } , style :: { Modifier , Style } , widgets :: { Block , Borders , List , ListItem , Paragraph } , Frame , } , use crate :: domain :: models :: { EventRecord , ServerActivityEvent } , use crate :: tui :: theme :: { COLOR_BORDER , COLOR_DANGER , COLOR_MUTED , COLOR_PRIMARY , COLOR_SECONDARY , COLOR_SUCCESS , COLOR_WARNING , } 
 - **Public Functions & Signatures**:
@@ -238,7 +238,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn render_chronicle (frame : & mut Frame , area : Rect , events : & [EventRecord] , search_query : & str , is_searching : bool , scroll_offset : usize ,)
   ```
 
-### `src/tui/views/services.rs` (Role: tui, Lines: 178)
+### `src/tui/views/services.rs` (Role: tui, Lines: 166)
 - **Responsibility**: Core tui logic in src/tui/views/services.rs
 - **Imports**: use ratatui :: { layout :: { Constraint , Direction , Layout , Rect } , style :: { Modifier , Style } , widgets :: { Block , Borders , Cell , Paragraph , Row , Table } , Frame , } , use crate :: domain :: models :: ServerSnapshot , use crate :: tui :: theme :: { COLOR_ACCENT , COLOR_BORDER , COLOR_DANGER , COLOR_MUTED , COLOR_PRIMARY , COLOR_SECONDARY , COLOR_SUCCESS , COLOR_WARNING , } 
 - **Public Functions & Signatures**:
@@ -249,7 +249,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn render_ssh_list (frame : & mut Frame , area : Rect , snapshot : & ServerSnapshot)
   ```
 
-### `src/tui/views/telemetry.rs` (Role: tui, Lines: 278)
+### `src/tui/views/telemetry.rs` (Role: tui, Lines: 248)
 - **Responsibility**: Core tui logic in src/tui/views/telemetry.rs
 - **Imports**: use ratatui :: { layout :: { Constraint , Direction , Layout , Rect } , style :: { Modifier , Style } , text :: { Line , Span } , widgets :: { Block , Borders , Gauge , Paragraph , Row , Table } , Frame , } , use super :: render_compact_gauge , use super :: services :: render_containers_and_ssh , use crate :: domain :: battery_types :: BatterySnapshot , use crate :: domain :: models :: { ProcessSortMode , ServerSnapshot } , use crate :: tui :: theme :: { COLOR_BORDER , COLOR_DANGER , COLOR_MUTED , COLOR_PRIMARY , COLOR_SECONDARY , COLOR_SUCCESS , COLOR_WARNING , } 
 - **Public Functions & Signatures**:
@@ -257,7 +257,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn render_telemetry (frame : & mut Frame , area : Rect , snapshot : & ServerSnapshot , battery : & BatterySnapshot , selected_proc_idx : usize , sort_mode : ProcessSortMode ,)
   ```
 
-### `src/tui/views.rs` (Role: tui, Lines: 300)
+### `src/tui/views.rs` (Role: tui, Lines: 275)
 - **Responsibility**: Core tui logic in src/tui/views.rs
 - **Imports**: use ratatui :: { layout :: Rect , style :: { Color , Modifier , Style } , text :: Span , widgets :: { Block , Borders , Gauge } , Frame , } , pub use battery_view :: render_battery_view , pub use chronicle :: render_chronicle , pub use telemetry :: render_telemetry 
 - **Public Functions & Signatures**:
@@ -269,7 +269,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
   fn render_footer (frame : & mut Frame , area : Rect , app : & crate :: tui :: app :: App)
   ```
 
-### `src/tui.rs` (Role: tui, Lines: 253)
+### `src/tui.rs` (Role: tui, Lines: 258)
 - **Responsibility**: Core tui logic in src/tui.rs
 - **Imports**: use anyhow :: Result , use crossterm :: { event :: { self , Event , KeyCode , KeyEventKind } , execute , terminal :: { disable_raw_mode , enable_raw_mode , EnterAlternateScreen , LeaveAlternateScreen } , } , use ratatui :: { backend :: CrosstermBackend , layout :: { Constraint , Direction , Layout } , Frame , Terminal , } , use std :: io :: stdout , use std :: sync :: atomic :: { AtomicBool , Ordering } , use std :: sync :: mpsc :: { self , Receiver } , use std :: sync :: Arc , use std :: thread , use std :: time :: Duration , use crate :: domain :: battery_types :: BatterySnapshot , use crate :: domain :: models :: { EventRecord , ProcessSortMode , ServerSnapshot } , use crate :: infra :: { battery :: read_battery_snapshot , capture_server_snapshot , storage :: read_today_events , } , use app :: { ActiveTab , App } 
 - **Public Functions & Signatures**:
@@ -283,9 +283,10 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 3. **Persistence / I/O**: Domain logic calls infra for disk/terminal I/O.
 4. **Exit**: Graceful termination with standard exit codes.
 
-## 5. Verification Commands
+## 5. Build, Test & Lint Gates (Not Runtime Verification)
 ```bash
 cargo build --release --target x86_64-unknown-linux-gnu
 cargo test --all-targets
 cargo clippy --all-targets -- -D warnings && cargo fmt --check
+# Gates only; verify changed behavior by running the app/binary/UI.
 ```

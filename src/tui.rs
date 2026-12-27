@@ -90,26 +90,31 @@ fn main_loop(
     res
 }
 
+fn poll_pressed_key(timeout: Duration) -> Result<Option<KeyCode>> {
+    if !event::poll(timeout)? {
+        return Ok(None);
+    }
+    let Event::Key(key) = event::read()? else {
+        return Ok(None);
+    };
+    Ok((key.kind == KeyEventKind::Press).then_some(key.code))
+}
+
 fn event_loop(
     terminal: &mut Terminal<CrosstermBackend<std::io::Stdout>>,
     app: &mut App,
     rx: &Receiver<TelemetryUpdate>,
 ) -> Result<()> {
     let poll_timeout = Duration::from_millis(30);
-
     loop {
         while let Ok(update) = rx.try_recv() {
             app.apply_telemetry(update.snapshot, update.battery, update.events);
         }
-
         terminal.draw(|f| ui(f, app))?;
         app.check_status_expiration();
-
-        if event::poll(poll_timeout)? {
-            if let Event::Key(key) = event::read()? {
-                if key.kind == KeyEventKind::Press && handle_key(app, key.code) {
-                    break;
-                }
+        if let Some(code) = poll_pressed_key(poll_timeout)? {
+            if handle_key(app, code) {
+                break;
             }
         }
     }

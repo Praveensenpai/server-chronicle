@@ -229,99 +229,91 @@ fn render_events_section(doc: &mut String, events: &[EventRecord]) {
     let _ = writeln!(doc);
 }
 
-fn format_event(e: &ServerActivityEvent) -> String {
+fn format_resource_event(e: &ServerActivityEvent) -> Option<String> {
     match e {
-        ServerActivityEvent::BatteryStateChanged {
-            from_status,
-            to_status,
-            capacity,
-        } => {
-            format!("⚡ Power state changed: {from_status} ➔ {to_status} ({capacity}%)")
-        }
-        ServerActivityEvent::BatteryBracketCompleted {
-            bracket,
-            duration_secs,
-            rate_pct_per_hour,
-        } => {
-            format!(
-                "⏱ Bracket {bracket} finished in {}m {}s ({rate_pct_per_hour:.1}%/hr)",
-                duration_secs / 60,
-                duration_secs % 60
-            )
-        }
-        ServerActivityEvent::PowerOutageAlert {
-            capacity,
-            estimated_runtime_mins,
-        } => {
-            format!("🚨 AC POWER LOST! Running on UPS ({capacity}%). Estimated runtime: {estimated_runtime_mins} mins")
-        }
-        ServerActivityEvent::PowerRestoredAlert { capacity } => {
-            format!("✨ AC Power Restored! ({capacity}%)")
-        }
-        ServerActivityEvent::SshLogin { user, client_ip } => {
-            format!("👤 SSH login: `{user}` from `{client_ip}`")
-        }
-        ServerActivityEvent::SshLogout {
-            user,
-            client_ip,
-            duration_secs,
-        } => {
-            format!(
-                "👤 SSH session closed: `{user}` from `{client_ip}` (duration: {}m)",
-                duration_secs / 60
-            )
-        }
-        ServerActivityEvent::ContainerStateChanged { name, status } => {
-            format!("🐳 Container `{name}`: {status}")
-        }
-        ServerActivityEvent::SystemStartup {
-            version,
-            hostname,
-            uptime_secs,
-        } => {
-            format!(
-                "🚀 Server Chronicle v{version} daemon active on `{hostname}` (uptime: {}h {}m)",
-                uptime_secs / 3600,
-                (uptime_secs % 3600) / 60
-            )
-        }
-        ServerActivityEvent::SystemHeartbeat { summary } => format!("💓 {summary}"),
         ServerActivityEvent::ThermalAlert {
             temp_c,
             threshold_c,
-        } => {
-            format!("🌡️ Thermal Alert: CPU reached {temp_c:.1}°C (threshold {threshold_c:.1}°C)")
-        }
+        } => Some(format!(
+            "Thermal Alert: CPU reached {temp_c:.1}°C (threshold {threshold_c:.1}°C)"
+        )),
         ServerActivityEvent::DiskMilestone {
             path,
             percent,
             threshold,
-        } => {
-            format!("💾 Disk Milestone: `{path}` reached {percent:.1}% (threshold {threshold:.1}%)")
-        }
-        ServerActivityEvent::TorrentCompleted { name, size_bytes } => {
-            format!(
-                "📥 Download completed: `{name}` ({:.2} GB)",
-                *size_bytes as f64 / 1_000_000_000.0
-            )
-        }
+        } => Some(format!(
+            "Disk Milestone: `{path}` reached {percent:.1}% (threshold {threshold:.1}%)"
+        )),
+        ServerActivityEvent::TorrentCompleted { name, size_bytes } => Some(format!(
+            "Download completed: `{name}` ({:.2} GB)",
+            *size_bytes as f64 / 1_000_000_000.0
+        )),
         ServerActivityEvent::ResourceSpike {
             metric,
             value,
             threshold,
             offender,
-        } => {
-            if let Some(off) = offender {
-                format!(
-                    "⚠️ High resource load: {metric} at {value:.1}% > {threshold:.1}% (top offender: {off})"
-                )
-            } else {
-                format!(
-                    "⚠️ High resource load: {metric} at {value:.1}% (threshold {threshold:.1}%)"
-                )
-            }
+        } => Some(if let Some(off) = offender {
+            format!("High resource load: {metric} at {value:.1}% > {threshold:.1}% (top offender: {off})")
+        } else {
+            format!("High resource load: {metric} at {value:.1}% (threshold {threshold:.1}%)")
+        }),
+        _ => None,
+    }
+}
+
+fn format_event(e: &ServerActivityEvent) -> String {
+    if let Some(s) = format_resource_event(e) {
+        return s;
+    }
+    match e {
+        ServerActivityEvent::BatteryStateChanged {
+            from_status,
+            to_status,
+            capacity,
+        } => format!("Power state changed: {from_status} -> {to_status} ({capacity}%)"),
+        ServerActivityEvent::BatteryBracketCompleted {
+            bracket,
+            duration_secs,
+            rate_pct_per_hour,
+        } => format!(
+            "Bracket {bracket} finished in {}m {}s ({rate_pct_per_hour:.1}%/hr)",
+            duration_secs / 60,
+            duration_secs % 60
+        ),
+        ServerActivityEvent::PowerOutageAlert {
+            capacity,
+            estimated_runtime_mins,
+        } => format!("AC POWER LOST! Running on UPS ({capacity}%). Estimated runtime: {estimated_runtime_mins} mins"),
+        ServerActivityEvent::PowerRestoredAlert { capacity } => {
+            format!("AC Power Restored! ({capacity}%)")
         }
-        ServerActivityEvent::GenericNote { message } => format!("ℹ️ {message}"),
+        ServerActivityEvent::SshLogin { user, client_ip } => {
+            format!("SSH login: `{user}` from `{client_ip}`")
+        }
+        ServerActivityEvent::SshLogout {
+            user,
+            client_ip,
+            duration_secs,
+        } => format!(
+            "SSH session closed: `{user}` from `{client_ip}` (duration: {}m)",
+            duration_secs / 60
+        ),
+        ServerActivityEvent::ContainerStateChanged { name, status } => {
+            format!("Container `{name}`: {status}")
+        }
+        ServerActivityEvent::SystemStartup {
+            version,
+            hostname,
+            uptime_secs,
+        } => format!(
+            "Server Chronicle v{version} daemon active on `{hostname}` (uptime: {}h {}m)",
+            uptime_secs / 3600,
+            (uptime_secs % 3600) / 60
+        ),
+        ServerActivityEvent::SystemHeartbeat { summary } => summary.clone(),
+        ServerActivityEvent::GenericNote { message } => message.clone(),
+        _ => String::new(),
     }
 }
 

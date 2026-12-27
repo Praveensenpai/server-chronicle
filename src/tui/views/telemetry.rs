@@ -45,24 +45,15 @@ fn render_gauges(
 ) {
     let cols = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Percentage(25),
-            Constraint::Percentage(25),
-            Constraint::Percentage(25),
-            Constraint::Percentage(25),
-        ])
+        .constraints([Constraint::Percentage(25); 4])
         .split(area);
-
     let sys = &snapshot.system;
-
     render_cpu_gauge(frame, cols[0], sys);
-
-    // RAM Gauge
     let ram_pct = sys.mem_percent();
     render_compact_gauge(
         frame,
         cols[1],
-        " 🧠 Memory (RAM) ".to_string(),
+        " Memory (RAM) ".to_string(),
         if ram_pct > 85.0 {
             COLOR_DANGER
         } else {
@@ -70,18 +61,15 @@ fn render_gauges(
         },
         ram_pct.min(100.0) as u16,
         format!(
-            "{:.1}% ({:.1}G)",
-            ram_pct,
+            "{ram_pct:.1}% ({:.1}G)",
             sys.mem_used_bytes as f64 / 1_073_741_824.0
         ),
     );
-
-    // Root Disk Gauge
     let disk_pct = sys.disk_percent();
     render_compact_gauge(
         frame,
         cols[2],
-        " 💾 Root Disk (/) ".to_string(),
+        " Root Disk (/) ".to_string(),
         if disk_pct > 85.0 {
             COLOR_DANGER
         } else {
@@ -89,13 +77,14 @@ fn render_gauges(
         },
         disk_pct.min(100.0) as u16,
         format!(
-            "{:.1}% ({:.0}G)",
-            disk_pct,
+            "{disk_pct:.1}% ({:.0}G)",
             sys.disk_used_bytes as f64 / 1_000_000_000.0
         ),
     );
+    render_battery_gauge(frame, cols[3], battery);
+}
 
-    // Battery mini Gauge
+fn render_battery_gauge(frame: &mut Frame, area: Rect, battery: &BatterySnapshot) {
     let bat_color = if battery.capacity > 50 {
         COLOR_SUCCESS
     } else if battery.capacity > 20 {
@@ -103,28 +92,21 @@ fn render_gauges(
     } else {
         COLOR_DANGER
     };
-    let ac_label = if battery.ac_online {
-        "⚡ AC"
-    } else {
-        "🔋 UPS"
-    };
+    let ac_label = if battery.ac_online { "AC" } else { "UPS" };
     render_compact_gauge(
         frame,
-        cols[3],
-        format!(" 🔋 Battery ({ac_label}) "),
+        area,
+        format!(" Battery ({ac_label}) "),
         bat_color,
         battery.capacity as u16,
         format!("{}% ({})", battery.capacity, battery.state.as_str()),
     );
 }
 
-fn render_cpu_gauge(frame: &mut Frame, area: Rect, sys: &crate::domain::models::SystemMetrics) {
-    let color = if sys.cpu_percent > 85.0 {
-        COLOR_DANGER
-    } else {
-        COLOR_PRIMARY
-    };
-
+fn render_cpu_details(frame: &mut Frame, inner: Rect, sys: &crate::domain::models::SystemMetrics) {
+    if inner.height <= 2 {
+        return;
+    }
     let temp_color = sys.cpu_temp_c.map_or(COLOR_MUTED, |t| {
         if t >= 90.0 {
             COLOR_DANGER
@@ -134,33 +116,54 @@ fn render_cpu_gauge(frame: &mut Frame, area: Rect, sys: &crate::domain::models::
             COLOR_SUCCESS
         }
     });
-
     let temp_str = sys
         .cpu_temp_c
         .map_or_else(|| "N/A".to_string(), |t| format!("{t:.1}°C"));
-    let fan_str = sys.fan_display();
-    let cores_str = if sys.cpu_core_temps_c.is_empty() {
-        String::new()
-    } else {
-        sys.cpu_core_temps_c
+    let mut lines = vec![Line::from(vec![
+        Span::styled(" temp: ", Style::default().fg(COLOR_MUTED)),
+        Span::styled(
+            temp_str,
+            Style::default().fg(temp_color).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled("   fan: ", Style::default().fg(COLOR_MUTED)),
+        Span::styled(sys.fan_display(), Style::default().fg(COLOR_MUTED)),
+    ])];
+    if !sys.cpu_core_temps_c.is_empty() {
+        let cores_str = sys
+            .cpu_core_temps_c
             .iter()
             .map(|t| format!("{t:.0}°"))
             .collect::<Vec<_>>()
-            .join("  ")
-    };
+            .join("  ");
+        lines.push(Line::from(vec![
+            Span::styled(" cores: ", Style::default().fg(COLOR_MUTED)),
+            Span::styled(cores_str, Style::default().fg(COLOR_MUTED)),
+        ]));
+    }
+    let details_area = Rect::new(
+        inner.x,
+        inner.y + 2,
+        inner.width,
+        (lines.len() as u16).min(inner.height.saturating_sub(2)),
+    );
+    frame.render_widget(Paragraph::new(lines), details_area);
+}
 
+fn render_cpu_gauge(frame: &mut Frame, area: Rect, sys: &crate::domain::models::SystemMetrics) {
+    let color = if sys.cpu_percent > 85.0 {
+        COLOR_DANGER
+    } else {
+        COLOR_PRIMARY
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::default().fg(COLOR_BORDER))
-        .title(" ⚡ CPU Load ");
+        .title(" CPU Load ");
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.is_empty() {
         return;
     }
-
-    // Row 0: bar
-    let gauge_area = Rect::new(inner.x, inner.y, inner.width, 1);
     let gauge = Gauge::default()
         .gauge_style(Style::default().fg(color))
         .percent(sys.cpu_percent.min(100.0) as u16)
@@ -171,34 +174,26 @@ fn render_cpu_gauge(frame: &mut Frame, area: Rect, sys: &crate::domain::models::
                 .bg(color)
                 .add_modifier(Modifier::BOLD),
         ));
-    frame.render_widget(gauge, gauge_area);
+    frame.render_widget(gauge, Rect::new(inner.x, inner.y, inner.width, 1));
+    render_cpu_details(frame, inner, sys);
+}
 
-    // Row 2+: details (skip row 1 as spacer, matching compact gauge)
-    if inner.height > 2 {
-        let mut lines: Vec<Line> = vec![Line::from(vec![
-            Span::styled(" 🌡 ", Style::default().fg(COLOR_MUTED)),
-            Span::styled(
-                temp_str,
-                Style::default().fg(temp_color).add_modifier(Modifier::BOLD),
-            ),
-            Span::styled("   🌀 ", Style::default().fg(COLOR_MUTED)),
-            Span::styled(fan_str, Style::default().fg(COLOR_MUTED)),
-        ])];
-        if !cores_str.is_empty() {
-            lines.push(Line::from(vec![
-                Span::styled(" cores: ", Style::default().fg(COLOR_MUTED)),
-                Span::styled(cores_str, Style::default().fg(COLOR_MUTED)),
-            ]));
-        }
-        let avail = inner.height.saturating_sub(2);
-        let details_area = Rect::new(
-            inner.x,
-            inner.y + 2,
-            inner.width,
-            (lines.len() as u16).min(avail),
-        );
-        frame.render_widget(Paragraph::new(lines), details_area);
-    }
+fn process_row(p: &crate::domain::models::ProcessItem, is_sel: bool) -> Row<'static> {
+    let cursor = if is_sel { "▶ " } else { "  " };
+    let style = if is_sel {
+        Style::default()
+            .fg(COLOR_PRIMARY)
+            .add_modifier(Modifier::BOLD | Modifier::REVERSED)
+    } else {
+        Style::default()
+    };
+    Row::new(vec![
+        format!("{cursor}{}", p.pid),
+        p.name.clone(),
+        format!("{:.1}%", p.cpu_percent),
+        p.mem_summary(),
+    ])
+    .style(style)
 }
 
 fn render_processes(
@@ -209,53 +204,28 @@ fn render_processes(
     sort_mode: ProcessSortMode,
 ) {
     let total_procs = snapshot.top_processes.len();
-    let visible_capacity = (area.height.saturating_sub(3) as usize).max(1);
-    let offset = if selected >= visible_capacity {
-        selected - visible_capacity + 1
-    } else {
-        0
-    };
-
+    let visible = (area.height.saturating_sub(3) as usize).max(1);
+    let offset = selected.saturating_sub(visible - 1);
     let rows: Vec<Row> = snapshot
         .top_processes
         .iter()
         .enumerate()
         .skip(offset)
-        .take(visible_capacity)
-        .map(|(i, p)| {
-            let is_sel = i == selected;
-            let cursor = if is_sel { "▶ " } else { "  " };
-            let style = if is_sel {
-                Style::default()
-                    .fg(COLOR_PRIMARY)
-                    .add_modifier(Modifier::BOLD | Modifier::REVERSED)
-            } else {
-                Style::default()
-            };
-            Row::new(vec![
-                format!("{cursor}{}", p.pid),
-                p.name.clone(),
-                format!("{:.1}%", p.cpu_percent),
-                p.mem_summary(),
-            ])
-            .style(style)
-        })
+        .take(visible)
+        .map(|(i, p)| process_row(p, i == selected))
         .collect();
-
-    let sort_label = sort_mode.label();
     let pos_hint = if total_procs > 0 {
         format!(" ({}/{})", selected + 1, total_procs)
     } else {
         String::new()
     };
-
     let table = Table::new(
         rows,
         [
-            Constraint::Length(10),     // PID
-            Constraint::Percentage(50), // Process Name
-            Constraint::Length(10),     // CPU %
-            Constraint::Length(18),     // Memory (RAM)
+            Constraint::Length(10),
+            Constraint::Percentage(50),
+            Constraint::Length(10),
+            Constraint::Length(18),
         ],
     )
     .header(
@@ -270,9 +240,9 @@ fn render_processes(
             .borders(Borders::ALL)
             .border_style(Style::default().fg(COLOR_BORDER))
             .title(format!(
-                " ⚙️ Top Resource Processes [Sort: {sort_label} ▼]{pos_hint} (Press 's' to sort, 'K' to kill) "
+                " Top Resource Processes [Sort: {} ▼]{pos_hint} (Press 's' to sort, 'K' to kill) ",
+                sort_mode.label()
             )),
     );
-
     frame.render_widget(table, area);
 }

@@ -298,23 +298,27 @@ pub fn read_battery_snapshot() -> BatterySnapshot {
     snap
 }
 
+fn estimate_discharging_minutes(
+    snap: &BatterySnapshot,
+    tracker: &PersistentBatteryTracker,
+) -> Option<u64> {
+    if snap.calculated_rate_pct_hr > 0.1 {
+        return Some(
+            ((snap.capacity.saturating_sub(5) as f64 / snap.calculated_rate_pct_hr) * 60.0) as u64,
+        );
+    }
+    let st = tracker.session_start_time?;
+    let secs = (Utc::now() - st).num_seconds().max(0) as u64;
+    if tracker.session_start_cap <= snap.capacity || secs <= 30 {
+        return None;
+    }
+    let rate = calculate_rate_pct_per_hour(tracker.session_start_cap, snap.capacity, secs);
+    (rate > 0.1).then(|| ((snap.capacity.saturating_sub(5) as f64 / rate) * 60.0) as u64)
+}
+
 fn compute_runtime_estimate(snap: &mut BatterySnapshot, tracker: &PersistentBatteryTracker) {
     if snap.state == PowerState::Discharging {
-        if snap.calculated_rate_pct_hr > 0.1 {
-            let mins = ((snap.capacity.saturating_sub(5) as f64 / snap.calculated_rate_pct_hr)
-                * 60.0) as u64;
-            snap.estimated_minutes_left = Some(mins);
-        } else if let Some(st) = tracker.session_start_time {
-            let secs = (Utc::now() - st).num_seconds().max(0) as u64;
-            if tracker.session_start_cap > snap.capacity && secs > 30 {
-                let rate =
-                    calculate_rate_pct_per_hour(tracker.session_start_cap, snap.capacity, secs);
-                if rate > 0.1 {
-                    let mins = ((snap.capacity.saturating_sub(5) as f64 / rate) * 60.0) as u64;
-                    snap.estimated_minutes_left = Some(mins);
-                }
-            }
-        }
+        snap.estimated_minutes_left = estimate_discharging_minutes(snap, tracker);
     } else if snap.state == PowerState::Charging && snap.calculated_rate_pct_hr > 0.1 {
         let mins = ((100u8.saturating_sub(snap.capacity) as f64 / snap.calculated_rate_pct_hr)
             * 60.0) as u64;
