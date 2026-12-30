@@ -1,6 +1,6 @@
 <div align="center">
 
-# ⏱️ サーバー・クロニクル • SERVER-CHRONICLE
+# サーバー・クロニクル • SERVER-CHRONICLE
 ### *High-Performance Server Activity Logger, Battery UPS Monitor & AI Context Generator*
 
 [![Latest Release](https://img.shields.io/github/v/release/Praveensenpai/server-chronicle?style=for-the-badge&color=blue)](https://github.com/Praveensenpai/server-chronicle/releases)
@@ -11,7 +11,7 @@
 
 *Tailored for headless Ubuntu servers, self-hosted Docker media rigs, and laptop home servers acting as built-in battery UPS systems.*
 
-[⚡ Quick Install](#-quick-start) • [✨ Features](#-key-features) • [💻 How to Use](#-how-to-use) • [⌨️ TUI Controls](#%EF%B8%8F-interactive-tui-controls) • [🌀 Fan Configuration](#-hardware-fan-speed-setup-hp--acpi) • [📁 Storage & Service](#-storage--systemd-service)
+[Quick Install](#-quick-start) • [Features](#-key-features) • [How to Use](#-how-to-use) • [TUI Controls](#%EF%B8%8F-interactive-tui-controls) • [Fan Configuration](#-hardware-fan-speed-setup-hp--acpi) • [Storage & Service](#-storage--systemd-service)
 
 </div>
 
@@ -53,31 +53,31 @@
 
 ---
 
-## ✨ Key Features
+## Key Features
 
 | Feature | Description |
 | :--- | :--- |
-| 🔋 **Calculated Battery UPS Analytics** | Computes empirical charging & discharging speeds (`%/hr`) across dual 10-bracket tables (`0%–10%`, `10%–20%`... `100%`) without relying on missing ACPI registers. |
-| 🚨 **Power Outage Detection** | Detects AC disconnects immediately, logs UPS mode transitions, and projects remaining runtime before emergency depletion. |
-| 🏎️ **Zero-Latency 60 FPS TUI** | Telemetry fetching (`docker stats`, qBittorrent, sensors) runs decoupled on a background worker thread; key navigation and scrolling respond with **0ms latency**. |
-| 📊 **Normalized CPU (Solaris Mode)** | Process CPU usage is normalized across all logical cores (`0.0% – 100.0%`), directly matching the system load gauge. |
-| 🌀 **Intelligent Fan State & RPM** | Multi-source fan resolver supporting hardware tachometers, HP Embedded Controller (EC) register decoding, and ACPI cooling device fallbacks (`Auto (Silent)` / `Auto (Active)`). |
-| 🐳 **Docker & Torrent Telemetry** | Real-time container statuses, CPU/memory consumption, and active download metrics without external monitoring daemons. |
-| 👤 **SSH Security Chronicle** | Tracks active sessions, client IPs (including Tailscale mesh nodes), and session lifetimes. |
-| 🤖 **1-Keypress AI Context Export (`e`)** | Generates a clean, comprehensive Markdown summary of the day's server operations, peak resource loads, and container metrics ready for AI paste. |
-| ⚙️ **Ultra-Lightweight Daemon** | Runs silently under `systemd --user` with linger enabled, consuming under **2 MB of RAM**. |
+|  **Calculated Battery UPS Analytics**| Computes empirical charging & discharging speeds (`%/hr`) across dual 10-bracket tables (`0%–10%`, `10%–20%`... `100%`) without relying on missing ACPI registers. |
+|  **Power Outage Detection**| Detects AC disconnects immediately, logs UPS mode transitions, and projects remaining runtime before emergency depletion. |
+|  **Zero-Latency 60 FPS TUI**| Telemetry fetching (`docker stats`, qBittorrent, sensors) runs decoupled on a background worker thread; key navigation and scrolling respond with **0ms latency**. |
+|  **Normalized CPU (Solaris Mode)**| Process CPU usage is normalized across all logical cores (`0.0% – 100.0%`), directly matching the system load gauge. |
+|  **Intelligent Fan State & RPM**| Multi-source fan resolver supporting hardware tachometers, HP Embedded Controller (EC) register decoding, and ACPI cooling device fallbacks (`Auto (Silent)` / `Auto (Active)`). |
+|  **Docker & Torrent Telemetry**| Real-time container statuses, CPU/memory consumption, and active download metrics without external monitoring daemons. |
+|  **SSH Security Chronicle**| Tracks active sessions, client IPs (including Tailscale mesh nodes), and session lifetimes. |
+|  **1-Keypress AI Context Export (`e`)**| Generates a clean, comprehensive Markdown summary of the day's server operations, peak resource loads, and container metrics ready for AI paste. |
+|  **Ultra-Lightweight Daemon**| Runs silently under `systemd --user` with linger enabled, consuming under **2 MB of RAM**. |
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
-### 🪄 One-Liner Install
+### One-Liner Install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Praveensenpai/server-chronicle/main/remote-install.sh | bash
 ```
 
-### 📦 Or Install via Cargo
+### Or Install via Cargo
 
 ```bash
 cargo install --git https://github.com/Praveensenpai/server-chronicle
@@ -85,7 +85,7 @@ cargo install --git https://github.com/Praveensenpai/server-chronicle
 
 ---
 
-## 💻 How to Use
+## How to Use
 
 `server-chronicle` is designed to be both an **interactive terminal cockpit** and an **unattended background observer**.
 
@@ -139,11 +139,11 @@ server-chronicle battery
 
 ---
 
-## ⌨️ Interactive TUI Controls
+## Interactive TUI Controls
 
 | Key | Action | Description |
 | :---: | :--- | :--- |
-| **`Tab`** | **Cycle Views** | Rotate sequentially through **Telemetry** ➔ **Battery UPS** ➔ **Chronicle** |
+| **`Tab`**| **Cycle Views**| Rotate sequentially through **Telemetry****Battery UPS****Chronicle**|
 | **`1`** | **Telemetry View** | Direct jump to Host metrics, CPU core temps, fan speed, Docker containers & Top Processes |
 | **`2`** | **Battery UPS View** | Direct jump to live charging/discharging speeds and dual 10-bracket historical rate tables |
 | **`3`** | **Chronicle View** | Direct jump to searchable daily event log & timeline |
@@ -158,15 +158,15 @@ server-chronicle battery
 
 ---
 
-## 🌀 Hardware Fan Speed Setup (HP & ACPI)
+## Hardware Fan Speed Setup (HP & ACPI)
 
 ### Standard Motherboards & Laptops
 On hardware with standard hwmon tachometer sensors (ThinkPad, Dell, desktop motherboards), fan RPM works out-of-the-box with **zero extra configuration**.
 
 ### Consumer Laptops (HP 14q / Pavilion / EliteBook)
 On HP laptops, the BIOS does not expose tachometer readings to standard `hwmon`. By default, Server Chronicle uses the kernel's **ACPI Cooling Device** subsystem, displaying:
-- **`🌀 Auto (Silent)`**: Fan idle or off.
-- **`🌀 Auto (Active)`**: Fan actively spinning under thermal load.
+- **` Auto (Silent)`**: Fan idle or off.
+- **` Auto (Active)`**: Fan actively spinning under thermal load.
 
 #### Unlocking Live Numerical RPM on HP Laptops
 To read live numerical RPM (e.g. `2520 RPM`) directly from the HP Embedded Controller (EC) register `0x70`:
@@ -188,7 +188,7 @@ Server Chronicle will automatically detect `/sys/kernel/debug/ec/ec0/io` and dec
 
 ---
 
-## 📁 Storage & Systemd Service
+## Storage & Systemd Service
 
 - **Daemon Status**: `systemctl --user status server-chronicle.service`
 - **Daily JSONL Logs**: `~/.local/share/server-chronicle/logs/activity-YYYY-MM-DD.jsonl`
@@ -197,6 +197,6 @@ Server Chronicle will automatically detect `/sys/kernel/debug/ec/ec0/io` and dec
 
 ---
 
-## 📄 License
+## License
 
 MIT License © [Praveensenpai](https://github.com/Praveensenpai)
