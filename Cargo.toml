@@ -1,11 +1,12 @@
 [package]
 name = "server-chronicle"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 authors = ["Praveensenpai <pvnt20@gmail.com>"]
 description = "⏱️ Server activity logger, battery UPS monitor, Ratatui TUI, and AI context generator for Ubuntu Server"
 
 [dependencies]
+koushin = { git = "https://github.com/Praveensenpai/koushin.git", tag = "v0.1.0" }
 clap = { version = "4.5", features = ["derive"] }
 ratatui = "0.29"
 crossterm = "0.28"

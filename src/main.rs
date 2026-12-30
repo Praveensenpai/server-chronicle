@@ -2,7 +2,15 @@ mod api;
 mod daemon;
 mod domain;
 mod infra;
-mod self_update;
+const UPDATE: koushin::UpdateConfig = koushin::UpdateConfig::new(
+    "Praveensenpai/server-chronicle",
+    "server-chronicle",
+    env!("CARGO_PKG_VERSION"),
+    "SERVER_CHRONICLE_NO_UPDATE_CHECK",
+)
+.with_preferred_asset(koushin::PreferredAsset::linux_x86_64(
+    "server-chronicle-x86_64-unknown-linux-gnu.tar.gz",
+));
 mod service;
 mod tui;
 
@@ -46,9 +54,9 @@ enum Commands {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     if let Some(Commands::Update { yes }) = cli.command {
-        return self_update::run_update_cli(yes).map_err(|e| anyhow::anyhow!(e));
+        return koushin::run_update_cli(&UPDATE, yes).map_err(|e| anyhow::anyhow!(e));
     }
-    let update_rx = self_update::spawn_background_check();
+    let update_rx = koushin::spawn_background_check(&UPDATE);
 
     match cli.command.unwrap_or(Commands::Status) {
         Commands::Status => {
@@ -72,7 +80,7 @@ fn main() -> Result<()> {
         }
         Commands::Update { .. } => {}
     }
-    self_update::report_if_ready(update_rx);
+    koushin::report_if_ready(&UPDATE, update_rx);
 
     Ok(())
 }
